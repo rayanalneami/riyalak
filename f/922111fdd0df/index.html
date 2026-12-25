@@ -37,18 +37,23 @@ function dec(buf,k){var u=new Uint8Array(buf);var mg="FPAPP1";for(var i=0;i<6;i+
  return crypto.subtle.digest("SHA-256",TE.encode("riyalak-app-v1:"+k)).then(function(kb){return crypto.subtle.importKey("raw",kb,{name:"AES-GCM"},false,["decrypt"])})
  .then(function(key){return crypto.subtle.decrypt({name:"AES-GCM",iv:u.slice(6,18),additionalData:TE.encode("riyalak-app")},key,u.slice(18)).catch(function(){var x=new Error("key");x.key=1;throw x})})
  .then(function(pt){return new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream("gzip"))).text()})}
-function net(){var ac=typeof AbortController==="function"?new AbortController():null;var tm=setTimeout(function(){try{ac&&ac.abort()}catch(e){}},6000);
+function net(ms){var ac=typeof AbortController==="function"?new AbortController():null;var tm=setTimeout(function(){try{ac&&ac.abort()}catch(e){}},ms);
  return fetch("app.enc",{cache:"no-cache",signal:ac?ac.signal:undefined}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.arrayBuffer()}).finally(function(){clearTimeout(tm)})}
 function show(html){try{localStorage.setItem("fr2026_ldk",k)}catch(e){}document.open();document.write(html);document.close()}
 var k=keyOf();
 if(!k){msg("هذا تطبيق خاص — افتحه من رابطك الخاص.");return}
 if(!(window.crypto&&crypto.subtle&&window.DecompressionStream)){msg("حدّث المتصفح عشان يفتح التطبيق.");return}
 var bad=null;
-// من النت أول (عشان التحديثات توصل)، ولو ما فيه نت أو تأخر: النسخة المحفوظة بالجهاز
-net().then(function(buf){return dec(buf,k).then(function(html){return idbPut(buf).then(function(){return html})})},function(){return null})
+var UK="fr2026_up";function ust(){try{return JSON.parse(localStorage.getItem(UK)||"null")||{}}catch(e){return{}}}
+function up0(){try{var s=ust();s.ok=0;localStorage.setItem(UK,JSON.stringify(s))}catch(e){}}
+var u0=ust(),age=Date.now()-(+u0.t||0),fast=u0.ok===1&&age>=0&&age<864e5;
+// آخر فتح نجح وتأكدنا من النت خلال يوم: نعرض المحفوظة فوراً والتطبيق يجيب الجديدة بالخلفية. غير كذا: من النت أول
+function slow(){return idbGet().then(function(c){return net(c?4000:20000).then(function(buf){return dec(buf,k).then(function(html){return idbPut(buf).then(function(){return html})})},function(){return null})
  .catch(function(e){bad=e;return null})
- .then(function(html){if(html)return html;return idbGet().then(function(c){if(!c)throw(bad||new Error("offline"));return dec(c,k)})})
- .then(show)
+ .then(function(html){if(html)return html;if(!c)throw(bad||new Error("offline"));return dec(c,k)})})}
+(fast?idbGet().then(function(c){return c?dec(c,k):null}).catch(function(){return null}):Promise.resolve(null))
+ .then(function(html){return html||slow()})
+ .then(function(h){up0();show(h)})
  .catch(function(e){msg(e&&e.key?"الرابط ما يطابق — افتح التطبيق من رابطك الخاص.":"ما قدرنا نفتح التطبيق — تأكد من النت وجرّب مرة ثانية.")});
 })();
 </script>
